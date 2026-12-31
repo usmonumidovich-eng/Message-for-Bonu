@@ -16,7 +16,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 </head>
 <body>
 <canvas id="b"></canvas>
-<div id="l"><div id="t"></div></div>
+<div id="l" role="region" aria-label="Xat"><div id="t"></div></div>
 <canvas id="f" tabindex="0" aria-label="Xatni ochish uchun bosing"></canvas>
 <div id="h">bosing</div>
 <script>
@@ -58,6 +58,7 @@ void main(){float i=floor(G+.5);
 let W,H,S,D;
 function Renderer(cv){
   const gl=cv.getContext('webgl',{antialias:false});
+  if(!gl){H_.textContent='WebGL qo‘llab-quvvatlanmaydi';H_.style.display='block';return{clear(){},draw(){}}}
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
   const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,VS));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);gl.useProgram(P);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
@@ -66,13 +67,14 @@ function Renderer(cv){
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
   const U={};for(const k of['M','O','R','S','D','size','morph','lit','alpha','solid','open','grow','to'])U[k]=gl.getUniformLocation(P,k);
   const at=['p','n','c','from','g'].map(k=>gl.getAttribLocation(P,k)),bufs=new Map();
-  return{clear(){gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)},
+  return{clear(){gl.depthMask(true);gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)},
     draw(set,o={}){
       let b=bufs.get(set);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(set.flat()),gl.STATIC_DRAW);bufs.set(set,b)}
       gl.bindBuffer(gl.ARRAY_BUFFER,b);
       let off=0;[3,3,3,3,2].forEach((n,i)=>{if(at[i]>=0){gl.enableVertexAttribArray(at[i]);gl.vertexAttribPointer(at[i],n,gl.FLOAT,false,56,off)}off+=n*4});
       gl.uniformMatrix3fv(U.M,false,o.m||mat(0,0,0));gl.uniform3fv(U.O,o.o||[0,0,0]);gl.uniform2f(U.R,W,H);gl.uniform3fv(U.to,o.to||[0,0,0]);
-      const v={S,D,size:o.size||6,morph:o.morph??-1,lit:o.lit||0,alpha:o.alpha??1,solid:o.solid||0,open:o.open??-1,grow:o.grow??1};
+      const alpha=o.alpha??1;gl.depthMask(alpha>=.999);
+      const v={S,D,size:o.size||6,morph:o.morph??-1,lit:o.lit||0,alpha,solid:o.solid||0,open:o.open??-1,grow:o.grow??1};
       for(const k in v)gl.uniform1f(U[k],v[k]);
       gl.drawArrays(gl.POINTS,0,set.length);
     }};
@@ -169,8 +171,11 @@ for(let i=-1;i<=1;i+=.24)for(let j=-1;j<=1;j+=.24)if(i*i+j*j<=1)petal.push(V([i*
 const falls=Array.from({length:30},()=>({x:rnd(1,-1),y:rnd(1),z:rnd(380,-80),v:rnd(.09,.035),a:rnd(6),s:rnd(1.6,.5)}));
 const stars=Array.from({length:60},()=>V([rnd(400,-400),rnd(600,-600),rnd(600,100)],[.6,.6,.65]));
 
-let state=0,t0=0,now=0,yaw=0,tilt=0,drag=null,moved=false;
-function tap(){if(state===0){state=1;t0=now;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))}else if(state===1&&now-t0>4.3){state=2;t0=now;yaw=tilt=0}}
+let state=0,t0=0,now=0,yaw=0,tilt=0,drag=null,moved=false,fitW=0,fitH=0;
+function tap(){
+  if(state===0){state=1;t0=now;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));fc.setAttribute('aria-label','Xatni gulga aylantirish uchun bosing')}
+  else if(state===1&&now-t0>4.3){state=2;t0=now;yaw=tilt=0;fc.setAttribute('aria-label','Atirgul')}
+}
 fc.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};moved=false;fc.setPointerCapture(e.pointerId)};
 fc.onpointermove=e=>{if(!drag)return;const x=e.clientX,y=e.clientY;
   if(Math.hypot(x-drag.sx,y-drag.sy)>6)moved=true;
@@ -185,8 +190,11 @@ function letter(t){
   const w=250*S,h=340*S,cy=H/2+((180-320*out)*(1-move))*S,top=cy-h/2;
   const clip=move<1?Math.max(0,top+h-(H/2+(92+500*move)*S)):0;
   Object.assign(L.style,{display:t>1.6?'flex':'none',width:w+'px',height:h+'px',marginLeft:-w/2+'px',top:top+'px',clipPath:`inset(0 0 ${clip}px 0)`});
-  let fs=16*S;T.style.fontSize=fs+'px';
-  while(T.scrollHeight>h-50&&fs>8)T.style.fontSize=--fs+'px';
+  if(t>1.6&&(fitW!==w||fitH!==h)){
+    fitW=w;fitH=h;
+    let fs=16*S;T.style.fontSize=fs+'px';
+    while(T.scrollHeight>h-50&&fs>4){fs-=fs>8?1:.5;T.style.fontSize=fs+'px'}
+  }
 }
 
 let last=0;
@@ -195,14 +203,18 @@ function frame(ms){
   now=ms/1000;const dt=Math.min(.05,now-last);last=now;const t=now-t0;
   back.clear();front.clear();
   front.draw(stars,{size:3.5});
-  H_.style.display=state?'none':'block';H_.style.opacity=.65+.35*Math.sin(now*3);
+  if(state===0){
+    H_.style.display='block';H_.style.top=H/2+150*S+'px';H_.style.opacity=.65+.35*Math.sin(now*3);
+  }else if(state===1&&t>4.3){
+    H_.style.display='block';H_.style.top=Math.min(H-32,H/2+182*S)+'px';H_.style.opacity=cl((t-4.3)/.5)*(.65+.35*Math.sin(now*3));
+  }else H_.style.display='none';
   if(state<2){
     const e=state?t:0,open=ease((e-.8)/.8),down=ease((e-2.9)/1.2),fade=1-cl((e-3.2)/.9);
     const still=state?1-ease(e/.8):1,yw=(yaw+(state||drag?0:Math.sin(now*.3)*.3))*still,pt=tilt*still,oy=down*260+(state?0:Math.sin(now*.7)*5);
     const m=mat(pt,yw,0),C=state?back:front;
     if(fade>0){
+      C.draw(eK,{m,o:[0,oy,0],size:6.4,solid:.5,alpha:fade});
       C.draw(eB,{m,o:[0,oy,0],size:6.4,solid:.6,alpha:fade});
-      if(!state)front.draw(eK,{m,o:[0,oy,0],size:6.4,solid:.5});
       const ang=open*3.05,k=Math.cos(ang);
       const fm=mat(pt,yw,0);for(let i=3;i<6;i++)fm[i]*=k;
       // qopqoq konvert bilan birga aylanadi
