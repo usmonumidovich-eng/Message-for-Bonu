@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Senga xat bor</title>
+<meta name="claude:search" content="3D ASCII art love letter in Uzbek made of digits and symbols. Tap the envelope, the heart breaks and a letter slides out; tap the letter and it turns into a rotating 3D rose with falling petals.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#040202;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#f{cursor:pointer}
+#l{position:fixed;left:50%;display:none;box-sizing:border-box;overflow:hidden;background:#ebe0ca;color:#3a1418;text-align:center;font-family:Georgia,serif;font-style:italic;white-space:pre-wrap;flex-direction:column;justify-content:center;align-items:center}
+#t{padding:0 7%;line-height:1.5}
+#h{position:fixed;left:0;right:0;text-align:center;color:#f3e6d0;font:20px Georgia,serif;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="b"></canvas>
+<div id="l"><div id="t"></div></div>
+<canvas id="f" tabindex="0" aria-label="Xatni ochish uchun bosing"></canvas>
+<div id="h">bosing</div>
+<script>
+// ===== XAT MATNINI SHU YERGA YOZING =====
+const XAT = `Assalomu alaykum,
+
+Bu yerga sening xating
+yoziladi.
+
+Hurmat va mehr bilan.`;
+// ========================================
+
+const $=id=>document.getElementById(id),L=$('l'),T=$('t'),H_=$('h');
+T.textContent=XAT;
+const CH='0123456789#@$%&*+=?<>{}[]/\\;:!^~';
+const atlas=document.createElement('canvas');atlas.width=atlas.height=384;
+{const x=atlas.getContext('2d');x.fillStyle='#fff';x.font='900 64px monospace';x.textAlign='center';x.textBaseline='middle';
+ [...CH].forEach((c,i)=>x.fillText(c,(i%6)*64+32,(i/6|0)*64+34))}
+
+const VS=`attribute vec3 p,n,c,from;attribute vec2 g;
+uniform mat3 M;uniform vec3 O;uniform vec2 R;uniform float S,D,size,morph,lit,open,grow;uniform vec3 to;
+varying vec3 C;varying float G;
+void main(){vec3 base=open<0.?p:mix(from,p,open);vec3 w=M*base+O,nn=M*n;vec3 col=c;float sz=size;
+ if(lit>.5){if(nn.z>0.)nn=-nn;float d=max(0.,dot(nn,vec3(-.4,-.6,-.69)));col=c*(.34+.85*d)+pow(d,8.)*.16;}
+ if(open>=0.){float front=mix(218.,-200.,grow);if(from.y<front)sz=0.;
+  else if(grow<1.)col+=vec3(.55,.45,.3)*(1.-clamp((from.y-front)/22.,0.,1.));}
+ if(morph>=0.){float h=g.y;
+  vec3 sc=from+vec3(sin(h*91.),cos(h*57.),sin(h*33.))*45.;
+  vec3 ball=vec3(sin(h*613.),cos(h*431.),sin(h*277.))*22.;
+  float a=smoothstep(0.,.5,morph-h*.25),b=smoothstep(.5,1.4,morph-h*.15),d=clamp((morph-1.6-h*.35)/.6,0.,1.);
+  w=mix(mix(from,sc,a),ball,b);w=mix(w,to,d*d);sz*=1.-.6*d;col=mix(mix(vec3(.86,.79,.66),vec3(1.,.16,.25),b),vec3(.5,.85,.3),d);}
+ float k=700./(700.+w.z);
+ gl_Position=vec4(w.x*k*S*2./R.x,-w.y*k*S*2./R.y,w.z/1000.,1.);
+ if(sz==0.)gl_Position=vec4(2.,2.,2.,1.);
+ gl_PointSize=sz*S*k*D;C=col;G=g.x;}`;
+const FS=`precision mediump float;uniform sampler2D A;uniform float alpha,solid;varying vec3 C;varying float G;
+void main(){float i=floor(G+.5);
+ float t=texture2D(A,(vec2(mod(i,6.),floor(i/6.))+gl_PointCoord)/6.).a;t=min(1.,t*1.7);
+ if(solid<.01&&t<.3)discard;
+ vec3 col=mix(C*solid,C*1.6+.04,t);gl_FragColor=vec4(col*alpha,alpha);}`;
+
+let W,H,S,D;
+function Renderer(cv){
+  const gl=cv.getContext('webgl',{antialias:false});
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+  const P=gl.createProgram();gl.attachShader(P,sh(gl.VERTEX_SHADER,VS));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);gl.useProgram(P);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,atlas);
+  for(const k of[gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+  for(const k of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  const U={};for(const k of['M','O','R','S','D','size','morph','lit','alpha','solid','open','grow','to'])U[k]=gl.getUniformLocation(P,k);
+  const at=['p','n','c','from','g'].map(k=>gl.getAttribLocation(P,k)),bufs=new Map();
+  return{clear(){gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)},
+    draw(set,o={}){
+      let b=bufs.get(set);if(!b){b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(set.flat()),gl.STATIC_DRAW);bufs.set(set,b)}
+      gl.bindBuffer(gl.ARRAY_BUFFER,b);
+      let off=0;[3,3,3,3,2].forEach((n,i)=>{if(at[i]>=0){gl.enableVertexAttribArray(at[i]);gl.vertexAttribPointer(at[i],n,gl.FLOAT,false,56,off)}off+=n*4});
+      gl.uniformMatrix3fv(U.M,false,o.m||mat(0,0,0));gl.uniform3fv(U.O,o.o||[0,0,0]);gl.uniform2f(U.R,W,H);gl.uniform3fv(U.to,o.to||[0,0,0]);
+      const v={S,D,size:o.size||6,morph:o.morph??-1,lit:o.lit||0,alpha:o.alpha??1,solid:o.solid||0,open:o.open??-1,grow:o.grow??1};
+      for(const k in v)gl.uniform1f(U[k],v[k]);
+      gl.drawArrays(gl.POINTS,0,set.length);
+    }};
+}
+const bc=$('b'),fc=$('f'),back=Renderer(bc),front=Renderer(fc);
+function fit(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;S=Math.min(W/340,H/540);
+  for(const c of[bc,fc]){c.width=W*D;c.height=H*D}H_.style.top=H/2+150*S+'px'}
+addEventListener('resize',fit);fit();
+
+// ustunlar bo'yicha: Rz, keyin Rx, keyin Ry
+function mat(ax,ay,az){const a=Math.cos(ax),b=Math.sin(ax),c=Math.cos(ay),d=Math.sin(ay),e=Math.cos(az),f=Math.sin(az);
+  const rot=(x,y,z)=>{[x,y]=[x*e-y*f,x*f+y*e];[x,z]=[x*c-z*d,x*d+z*c];[y,z]=[y*a-z*b,y*b+z*a];return[x,y,z]};
+  return[...rot(1,0,0),...rot(0,1,0),...rot(0,0,1)]}
+const rnd=(a=1,b=0)=>b+Math.random()*(a-b),cl=x=>x<0?0:x>1?1:x,ease=x=>{x=cl(x);return x*x*(3-2*x)};
+const V=(p,c,n=[0,0,-1])=>[...p,...n,...c,rnd(130,-130),rnd(175,-175),0,rnd(CH.length)|0,Math.random()];
+const tone=(c,k)=>c.map(v=>Math.min(1,v/255*k));
+
+/* konvert */
+const eB=[],eF=[],eL=[],h1=[],h2=[],CREAM=[215,205,188];
+for(let x=-140;x<=140;x+=4.4)for(let y=-92;y<=92;y+=4.4){
+  const e=-92+(140-Math.abs(x))*.8;
+  eB.push(V([x,y,10],tone([80,70,58],1)));
+  if(y>=e)eF.push(V([x,y,0],tone(CREAM,y-e<5||Math.abs(y-(92-(140-Math.abs(x))*.6))<2.5?1.25:.46+rnd(.1))));
+}
+for(let h=0;h<=115;h+=4.4){const w=140*(1-h/115);
+  for(let x=-w;x<=w;x+=4.4)eL.push(V([x,h,0],tone(CREAM,w-Math.abs(x)<5?1.2:.82+rnd(.12))))}
+for(let x=-1.2;x<=1.2;x+=.1)for(let y=-1.05;y<=1.25;y+=.1){
+  const f=(x*x+y*y-1)**3-x*x*y*y*y;
+  if(f<=0){const b=Math.min(1,-f*3)**.4;
+    (x<Math.sin(y*9)*.1?h1:h2).push(V([x*36,-y*34,-b*18],tone([215,20,55],.6+b*.55+(x<-.3&&y>.3?.35:0))))}
+}
+
+const eK=[];
+for(let x=-140;x<=140;x+=4.4)for(let y=-92;y<=92;y+=4.4){
+  const fold=Math.abs(y-(-92+(140-Math.abs(x))*.55))<3;
+  eK.push(V([x,y,18],tone(CREAM,fold?1.2:.55+rnd(.12))))}
+for(let z=0;z<=18;z+=4.5){
+  for(let x=-140;x<=140;x+=4.4)for(const y of[-93,93])eK.push(V([x,y,z],tone(CREAM,.78)));
+  for(let y=-92;y<=92;y+=4.4)for(const x of[-141,141])eK.push(V([x,y,z],tone(CREAM,.66)))}
+
+/* atirgul */
+const rose=[];
+const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+function surface(nu,nv,f,col,shut){
+  for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++){
+    const u=i/nu,v=j/nv*2-1,p=f(u,v),a=sub(f(u+.01,v),p),b=sub(f(u,v+.01),p);
+    const n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],l=Math.hypot(...n)||1;
+    const q=V(p,col(u,v),n.map(x=>x/l));q.splice(9,3,...(shut?shut(u,v):p));rose.push(q);
+  }
+}
+const red=(u,v)=>tone([232,12,30],.46+u*u*.5+(u>.93||Math.abs(v)>.94?.55:0)+Math.sin(v*19+u*3)*.04);
+// burchak, radius, balandlik, kenglik, qayrilish, zichlik
+function bud(a0,rad,ht,span,flare,nu,nv){
+  const shape=(rad,ht,flare,bend)=>(u,v)=>{
+    const top=Math.sqrt(1-.75*cl((u-.55)/.45)**2);
+    const a=a0+v*span*top*Math.min(1,.35+u*1.4)+u*.2;
+    const curl=flare*cl((u-.5)*2)**2*(1-v*v*.6);
+    const r=rad*Math.sin(.12+u*bend)**.75+curl+v*v*2.5;
+    return[r*Math.cos(a),-32-ht*u**1.1*(1-v*v*.14*u)+curl*.7,r*Math.sin(a)];
+  };
+  surface(nu,nv,shape(rad*1.22,ht*.95,flare*1.35+4,1.72),red,shape(rad*.52+2,ht*1.04,0,2.75));
+}
+for(let i=0;i<11;i++){const q=i/10;bud(i*2.4,6+q*34,122-q*14+(i%2)*5,1.3,q*5,15+q*9|0,14+q*14|0)}
+for(let i=0;i<5;i++)bud(i*1.257-1.57,50+i*2,108-i*4,.9,7+i*2,28,30);
+bud(2.95,62,88,.82,32,26,28);bud(.2,64,86,.82,36,26,28);
+const OL=[150,170,100];
+for(let i=0;i<6;i++){const a=i*1.047+.5;
+  surface(26,8,(u,v)=>{const w=9*Math.sin(Math.PI*cl(u*.85+.12))*(1-u*u*.6)*v;
+    const r=8+u*80,y=-36+Math.sin(u*2.6)*28-u*u*15+Math.abs(v)*3;
+    return[r*Math.cos(a)-w*Math.sin(a),y,r*Math.sin(a)+w*Math.cos(a)]},(u,v)=>tone(OL,Math.abs(v)<.15?1.05:.65),
+    (u,v)=>{const w=9*(1-u)*v,q=7+40*Math.sin(u*2.5);return[q*Math.cos(a)-w*Math.sin(a),-36-u*95,q*Math.sin(a)+w*Math.cos(a)]})}
+surface(9,30,(u,v)=>{const a=v*3.14,r=5+19*Math.sin((1-u)*1.4);return[r*Math.cos(a),-38+u*30,r*Math.sin(a)]},()=>tone(OL,.55));
+const bend=y=>Math.sin((y+30)/70)*5;
+surface(75,7,(u,v)=>{const y=-12+u*215,a=v*3.14,r=5.2-u;return[bend(y)+r*Math.cos(a),y,r*Math.sin(a)]},()=>tone([130,140,60],.8));
+function leaflet(x,y,z,dx,dy,w){
+  surface(22,15,(u,v)=>{const s=w*Math.sin(Math.PI*cl(u*.9+.03)**.8)*v*(1+.09*((u*10)%1)),l=Math.hypot(dx,dy);
+    return[x+dx*u-dy/l*s,y+dy*u+dx/l*s+u*u*7,z*u+Math.abs(v)*8-u*6]},
+    (u,v)=>tone([95,145,82],Math.abs(v)<.07?1.25:.55+u*.2+(Math.abs((u*8-Math.abs(v)*2)%1)<.14?.25:0)));
+}
+for(const[y,d,z]of[[118,-1,18],[108,1,-16]]){const x=bend(y);
+  surface(14,3,(u,v)=>[x+d*u*28,y-u*30+v*1.8,v*1.8],()=>tone([125,110,55],.85));
+  leaflet(x+d*27,y-29,0,d*68,-20,19);
+}
+leaflet(bend(104)-16,92,-20,-2,-30,11);
+surface(5,3,(u,v)=>[bend(160)+4+u*10,160-u*u*6+v*(1-u)*3,v*(1-u)*3],()=>tone([175,120,80],.9));
+
+/* xat zarralari */
+const paper=[];
+for(let x=-125;x<=125;x+=5)for(let y=-170;y<=170;y+=5){const q=V([x,y,0],[1,1,1]);q.splice(9,3,x,y,0);paper.push(q)}
+
+/* barglar, yulduzlar */
+const petal=[];
+for(let i=-1;i<=1;i+=.24)for(let j=-1;j<=1;j+=.24)if(i*i+j*j<=1)petal.push(V([i*11,j*8,i*i*5],tone([205,22,62],.65+i*.3)));
+const falls=Array.from({length:30},()=>({x:rnd(1,-1),y:rnd(1),z:rnd(380,-80),v:rnd(.09,.035),a:rnd(6),s:rnd(1.6,.5)}));
+const stars=Array.from({length:60},()=>V([rnd(400,-400),rnd(600,-600),rnd(600,100)],[.6,.6,.65]));
+
+let state=0,t0=0,now=0,yaw=0,tilt=0,drag=null,moved=false;
+function tap(){if(state===0){state=1;t0=now;yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))}else if(state===1&&now-t0>4.3){state=2;t0=now;yaw=tilt=0}}
+fc.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY};moved=false;fc.setPointerCapture(e.pointerId)};
+fc.onpointermove=e=>{if(!drag)return;const x=e.clientX,y=e.clientY;
+  if(Math.hypot(x-drag.sx,y-drag.sy)>6)moved=true;
+  if(moved&&state!==1){yaw+=(x-drag.x)*.006;tilt=Math.max(-.6,Math.min(.6,tilt+(y-drag.y)*.004))}
+  drag.x=x;drag.y=y};
+fc.onpointerup=()=>{if(drag&&!moved)tap();drag=null};
+fc.onpointercancel=()=>drag=null;
+fc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tap()}};
+
+function letter(t){
+  const out=ease((t-1.6)/1.3),move=ease((t-2.9)/1.2);
+  const w=250*S,h=340*S,cy=H/2+((180-320*out)*(1-move))*S,top=cy-h/2;
+  const clip=move<1?Math.max(0,top+h-(H/2+(92+500*move)*S)):0;
+  Object.assign(L.style,{display:t>1.6?'flex':'none',width:w+'px',height:h+'px',marginLeft:-w/2+'px',top:top+'px',clipPath:`inset(0 0 ${clip}px 0)`});
+  let fs=16*S;T.style.fontSize=fs+'px';
+  while(T.scrollHeight>h-50&&fs>8)T.style.fontSize=--fs+'px';
+}
+
+let last=0;
+function frame(ms){
+  requestAnimationFrame(frame);
+  now=ms/1000;const dt=Math.min(.05,now-last);last=now;const t=now-t0;
+  back.clear();front.clear();
+  front.draw(stars,{size:3.5});
+  H_.style.display=state?'none':'block';H_.style.opacity=.65+.35*Math.sin(now*3);
+  if(state<2){
+    const e=state?t:0,open=ease((e-.8)/.8),down=ease((e-2.9)/1.2),fade=1-cl((e-3.2)/.9);
+    const still=state?1-ease(e/.8):1,yw=(yaw+(state||drag?0:Math.sin(now*.3)*.3))*still,pt=tilt*still,oy=down*260+(state?0:Math.sin(now*.7)*5);
+    const m=mat(pt,yw,0),C=state?back:front;
+    if(fade>0){
+      C.draw(eB,{m,o:[0,oy,0],size:6.4,solid:.6,alpha:fade});
+      if(!state)front.draw(eK,{m,o:[0,oy,0],size:6.4,solid:.5});
+      const ang=open*3.05,k=Math.cos(ang);
+      const fm=mat(pt,yw,0);for(let i=3;i<6;i++)fm[i]*=k;
+      // qopqoq konvert bilan birga aylanadi
+      const hz=open<.5?-4:14,hinge=[m[3]*-92+m[6]*hz,m[4]*-92+m[7]*hz+oy,m[5]*-92+m[8]*hz];
+      (open<.5?front:back).draw(eL,{m:fm,o:hinge,size:6.4,solid:.35,alpha:fade});
+      front.draw(eF,{m,o:[0,oy,0],size:6.4,solid:.35,alpha:fade});
+    }
+    const br=state?cl(t/1.5):0;
+    if(br<1){const split=ease(br*3),k=Math.max(0,br-.3),beat=state?1:1+Math.max(0,Math.sin(now*5))*.07;
+      [[h1,-1],[h2,1]].forEach(([set,d])=>front.draw(set,{m:mat(pt,yw,d*k*2).map(v=>v*beat),o:[d*(split*16+k*130)+m[3]*8-m[6]*22,oy+m[4]*8-m[7]*22+k*k*420,m[5]*8-m[8]*22],size:6,solid:.6,alpha:1-cl((br-.6)/.4)}));
+    }
+    if(state)letter(t);else L.style.display='none';
+  }else{
+    L.style.display=t<.4?'flex':'none';L.style.opacity=1-cl(t/.4);
+    const live=ease((t-8)/2);
+    const rm=mat(.2+tilt*.5,yaw+Math.sin(now*.4)*.3*live,0),to=[0,1,2].map(i=>rm[i]*bend(203)+rm[i+3]*205+(i===1?-25:0));
+    front.draw(rose,{m:rm,o:[0,-25,0],size:6,solid:.3,lit:1,grow:ease((t-2.3)/3.2),open:ease((t-5.4)/2.8)});
+    if(t<2.7)front.draw(paper,{size:6,solid:.35,morph:t,to});
+  }
+  for(const f of falls){
+    f.y+=f.v*dt;f.a+=f.s*dt;if(f.y>1){f.y=0;f.x=rnd(1,-1)}
+    (state===1&&t>1.6?back:front).draw(petal,{m:mat(f.a,f.a*.7,f.a*.5),o:[f.x*W/S/2+Math.sin(f.a)*20,(f.y*1.3-.65)*H/S,f.z],size:4.2,solid:.45});
+  }
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
