@@ -27,7 +27,7 @@ Bonu man sani nichik yaxshi gorganimi soʻz bilan ayganim bilan chunmisan lekin 
 Agar manga imkon barsang manga sani shirin soʻzlaringam bashqasam garakmidi.
 Bi gaplarimi dogʻri qabul atasan dagan umiddaman, Bonu. Bonu, yenam bir marta tabrikliman bayraming bilan.
 
-Usmon.
+Usmon.`;
 // ========================================
 
 const $=id=>document.getElementById(id),L=$('l'),T=$('t'),H_=$('h');
@@ -244,6 +244,12 @@ function frame(ms){
   }
 }
 requestAnimationFrame(frame);
+</script>
+<audio id="song" preload="auto" src="qoshiq.mp3"></audio>
+<script>
+// qo‘shiq birinchi bosishda boshlanib, oxirigacha yangraydi
+const song=document.getElementById('song');let started=false;
+for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,()=>{if(!started)song.play().then(()=>started=true).catch(()=>{})});
 </script>
 </body>
 </html>
